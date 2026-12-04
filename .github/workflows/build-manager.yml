@@ -1,0 +1,93 @@
+name: Build relay manager
+on:
+  workflow_dispatch:
+    inputs:
+      relay_tag:
+        description: Native relay tag to include (blank = download on first use)
+        type: string
+        default: ''
+      cloudflared_tag:
+        description: Stable cloudflared tag (e.g. 2026.11.1; use a published tag)
+        type: string
+        required: true
+      caddy_tag:
+        description: Stable Caddy tag (including v)
+        type: string
+        required: true
+      publish:
+        description: Publish manager-vVERSION to PluralLog/Binaries
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: manager-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-22.04, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    env:
+      RELAY_TAG: ${{ inputs.relay_tag }}
+      CLOUDFLARED_TAG: ${{ inputs.cloudflared_tag }}
+      CADDY_TAG: ${{ inputs.caddy_tag }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:desktop
+      - run: python scripts/stage-tools.py
+      - run: npm install --prefix desktop --no-audit --no-fund
+      - name: Desktop integration smoke test
+        if: runner.os == 'Linux'
+        working-directory: desktop
+        run: xvfb-run -a ./node_modules/.bin/electron . --smoke-test
+      - run: npm run dist --prefix desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manager-${{ matrix.os }}
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/*.dmg
+            desktop/dist/*.AppImage
+          if-no-files-found: error
+  publish:
+    if: inputs.publish && github.ref_name == github.event.repository.default_branch
+    needs: build
+    runs-on: ubuntu-latest
+    environment: source-release
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: manager-*
+          merge-multiple: true
+          path: dist
+      - uses: actions/create-github-app-token@v3
+        id: binaries
+        with:
+          client-id: ${{ vars.BINARIES_APP_CLIENT_ID }}
+          private-key: ${{ secrets.BINARIES_APP_PRIVATE_KEY }}
+          owner: PluralLog
+          repositories: Binaries
+          permission-contents: write
+      - name: Publish manager
+        env:
+          GH_TOKEN: ${{ steps.binaries.outputs.token }}
+          RELAY_TAG: ${{ inputs.relay_tag }}
+        run: |
+          set -euo pipefail
+          tag="manager-v$(node -p "require('./desktop/package.json').version")"
+          (cd dist && sha256sum *.exe *.dmg *.AppImage > SHA256SUMS-manager.txt)
+          gh release create "$tag" dist/* --repo PluralLog/Binaries --target main --title "PluralLog Relay Manager $tag" --notes "Bundled relay: ${RELAY_TAG:-none}. Built from $GITHUB_SHA." --draft
+          gh release edit "$tag" --repo PluralLog/Binaries --draft=false --latest=false

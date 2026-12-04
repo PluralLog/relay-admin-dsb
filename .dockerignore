@@ -1,0 +1,7 @@
+node_modules
+.next
+.git
+desktop/node_modules
+desktop/dist
+desktop/resources
+desktop/host

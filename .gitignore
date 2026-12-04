@@ -1,0 +1,8 @@
+node_modules/
+.next/
+desktop/resources/
+desktop/host/
+desktop/dist/
+.env*
+
+!.env.example

@@ -1,0 +1,61 @@
+{
+    "name": "plurallog-relay-manager",
+    "productName": "PluralLog Relay Manager",
+    "version": "0.1.0",
+    "private": true,
+    "main": "main.cjs",
+    "scripts": {
+        "start": "electron .",
+        "dist": "electron-builder --publish never"
+    },
+    "devDependencies": {
+        "electron": "45.6.1",
+        "electron-builder": "^26.18.0"
+    },
+    "build": {
+        "appId": "org.plurallog.relaymanager",
+        "asar": true,
+        "files": [
+            "main.cjs",
+            "preload.cjs",
+            "host/**/*",
+            "icon.png",
+            "package.json"
+        ],
+        "extraResources": [
+            {
+                "from": "resources",
+                "to": ".",
+                "filter": [
+                    "**/*"
+                ]
+            }
+        ],
+        "directories": {
+            "output": "dist"
+        },
+        "artifactName": "plurallog-relay-manager-${version}-${os}-${arch}.${ext}",
+        "win": {
+            "target": [
+                "nsis"
+            ]
+        },
+        "nsis": {
+            "oneClick": false,
+            "perMachine": false,
+            "allowToChangeInstallationDirectory": true
+        },
+        "mac": {
+            "target": [
+                "dmg"
+            ],
+            "category": "public.app-category.utilities"
+        },
+        "linux": {
+            "target": [
+                "AppImage"
+            ],
+            "category": "Utility"
+        }
+    }
+}
