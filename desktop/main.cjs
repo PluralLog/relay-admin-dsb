@@ -7,7 +7,12 @@ const releases=require('./host/releases.cjs');
 const {Supervisor}=require('./host/supervisor.cjs');
 
 var win, tray, dashboard, host, origin, quitting=false;
-const smoke=!app.isPackaged && process.argv.includes('--smoke-test');
+const smoke=process.argv.includes('--smoke-test');
+// A smoke test must not touch an existing relay or its configuration.
+if(smoke){
+    const temp=require('node:fs').mkdtempSync(path.join(require('node:os').tmpdir(),'plurallog-smoke-'));
+    app.setPath('userData',temp);
+}
 const header=crypto.randomBytes(32).toString('hex');
 const resources=app.isPackaged?process.resourcesPath:path.join(__dirname,'resources');
 const root=path.join(app.getPath('userData'),'relay');

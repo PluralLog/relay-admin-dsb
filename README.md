@@ -41,24 +41,23 @@ The normal Next build does not fetch releases. The desktop build stages the Next
 npm ci
 npm test
 # optional: export RELAY_TAG=relay-v2.1.1
-npm run build:desktop
 npm install --prefix desktop
-# set CLOUDFLARED_TAG and CADDY_TAG to actual published stable release tags
 python scripts/stage-tools.py
-npm run desktop
 npm run dist:desktop
 ```
 
+The distribution command builds and stages the dashboard before packaging. For local development use `npm run build:desktop` followed by `npm run desktop`. To package an already staged build (as CI does), use `npm run dist --prefix desktop`. That command checks the staged files; the afterPack hook checks the resulting app.asar and dashboard resources. Skipping tool staging is only suitable for local/LAN testing.
+
 On Windows set the env vars using PowerShell (`$env:RELAY_TAG = 'relay-v2.1.1'`, etc.). Python is required for the *developer* tool staging script, not the packaged app. Build on the target OS/architecture. The installer, DMG or AppImage ends up in `desktop/dist`.
 
-The tool staging script takes the actual executable from the upstream cloudflared and Caddy assets, verifies the GitHub SHA-256 asset digest, then places it into the desktop resources. It fails if a digest is absent or if an upstream tag/asset isn't valid. Both tools are bundled even if the relay is fetched later.
+The tool staging script takes the actual executable from the upstream cloudflared and Caddy assets, verifies the GitHub SHA-256 asset digest, then places it into the desktop resources. It fails if a digest is absent or if an upstream tag/asset isn't valid. Both tools are bundled even if the relay is fetched later. Their versions are set in `scripts/tool-versions.json`, not in workflow inputs. Updating the pins is a source change. These are upstream executables only; the build does not create a tunnel, configure DNS, start Caddy, or deploy any relay or dashboard. Each host configures their own connection after installing the manager.
 
 ## Building with Actions
 
 There are two workflows here:
 
 - `Standalone dashboard checks`: normal npm install/build, host unit tests, Docker build.
-- `Build relay manager`: specify `relay_tag` (can be blank), `cloudflared_tag`, `caddy_tag` and `publish`. It builds Windows x64, Linux x64, macOS arm64 and macOS x64. The Linux job runs an Electron integration smoke test before packaging. Leave `publish` off while testing.
+- `Build relay manager`: specify `relay_tag` (can be blank) and `publish`. It builds Windows x64, Linux x64, macOS arm64 and macOS x64. All builds check the actual packaged files before making the installer. The Linux job runs the packaged Electron executable with an isolated temporary profile before publication. Leave `publish` off while testing.
 
 The latter attaches the installers to `manager-v<desktop/package.json version>` in `PluralLog/Binaries` if publishing is enabled. Set the `source-release` environment, `BINARIES_APP_CLIENT_ID` (var), `BINARIES_APP_PRIVATE_KEY` (secret), and install the GitHub App on Binaries with Contents write permission. These are the same names used in the relay repo. Reading published relay/tool assets does not need that credential; it is only issued in the publishing job. Nothing is uploaded from a normal standalone build. The desktop dependency tree should be locked after the first successful npm install (commit `desktop/package-lock.json` and change its workflow install to `npm ci`).
 
@@ -104,6 +103,6 @@ Closing the window hides it in the tray if available. Exiting the manager stops 
 
 ## Validation and remaining work
 
-`npm test` covers host configuration, release filtering/checksum parsing, backup/state handling and a mock relay subprocess. `Build relay manager` includes a Linux Electron smoke test; if a native relay is included it also exercises start/health/stop. The actual native relay's tests belong in the relay repository. We still need to validate real installers on each target OS, test with both Android clients, exercise Cloudflare and Caddy on real networks, verify proxy IP behavior, add safe restore/import UI, and sign the installers/releases. Hashes fetched from the same public repository verify integrity, not independent release authenticity. The desktop manager uses the supplied Next version/lock, so audit and upgrade that dependency tree before broad deployment.
+`npm test` covers host configuration, release filtering/checksum parsing, backup/state handling and a mock relay subprocess. `Build relay manager` includes a packaged Linux Electron smoke test; if a native relay is included it also exercises start/health/stop. The actual native relay's tests belong in the relay repository. We still need to validate real installers on each target OS, test with both Android clients, exercise Cloudflare and Caddy on real networks, verify proxy IP behavior, add safe restore/import UI, and sign the installers/releases. Hashes fetched from the same public repository verify integrity, not independent release authenticity. The desktop manager uses the supplied Next version/lock, so audit and upgrade that dependency tree before broad deployment.
 
 The administration side is unchanged in scope: user, volume and sharing metadata, session expiry and cleanup. It does not decrypt user content or replace either Android app.

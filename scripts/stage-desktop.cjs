@@ -12,6 +12,7 @@ async function main(){
     try{await fs.cp(path.join(root,'public'),path.join(dashboard,'public'),{recursive:true});}catch(e){if(e.code!=='ENOENT')throw e;}
     await fs.rm(path.join(desktop,'host'),{recursive:true,force:true});
     await fs.cp(path.join(root,'host'),path.join(desktop,'host'),{recursive:true});
+    require('../desktop/verify-stage.cjs').verifyStage(desktop);
     const tag=process.env.RELAY_TAG;
     await fs.rm(path.join(resources,'native'),{recursive:true,force:true});
     if(tag){

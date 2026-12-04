@@ -4,7 +4,6 @@ specific regular file we use (rather than extracting the whole archive).
 import hashlib
 import io
 import json
-import os
 import pathlib
 import platform
 import re
@@ -58,11 +57,13 @@ def unpack(data, name, binary):
     return data
 
 
-cf = os.environ['CLOUDFLARED_TAG']
-caddy = os.environ['CADDY_TAG']
+versions = json.loads(pathlib.Path(__file__).with_name('tool-versions.json').read_text())
+cf = versions['cloudflared']
+caddy = versions['caddy']
 exe = '.exe' if system == 'windows' else ''
 cf_name = f'cloudflared-{system}-{arch}' + ('.tgz' if system == 'darwin' else exe)
-caddy_name = f'caddy_{caddy.removeprefix("v")}_{system}_{arch}' + ('.zip' if system == 'windows' else '.tar.gz')
+caddy_system = "mac" if system == "darwin" else system
+caddy_name = f'caddy_{caddy.removeprefix("v")}_{caddy_system}_{arch}' + ('.zip' if system == 'windows' else '.tar.gz')
 for repo, tag, name, binary in [('cloudflare/cloudflared',cf,cf_name,'cloudflared'+exe),('caddyserver/caddy',caddy,caddy_name,'caddy'+exe)]:
     target = root / binary
     target.write_bytes(unpack(asset(repo,tag,name),name,binary))
